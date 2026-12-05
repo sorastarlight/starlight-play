@@ -2,6 +2,7 @@
   "name": "starlight-play-ci",
   "private": true,
   "devDependencies": {
+    "@supabase/supabase-js": "2.117.2",
     "puppeteer": "25.12.0"
   }
 }

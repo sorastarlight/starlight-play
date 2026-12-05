@@ -1,0 +1,7 @@
+{
+  "name": "starlight-play-ci",
+  "private": true,
+  "devDependencies": {
+    "puppeteer": "25.12.0"
+  }
+}

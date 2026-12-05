@@ -17377,7 +17377,7 @@ button.bag-pocket::after { display: none !important; content: none !important; }
 }
 .mart-tabs {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr)) minmax(max-content, 1fr);
   gap: 6px;
 }
 .mart-tab-label {
@@ -17433,11 +17433,40 @@ button.bag-pocket::after { display: none !important; content: none !important; }
   background: linear-gradient(180deg, #f7fff8, #eef8f0);
   border-color: #b7dcc0;
 }
-@media (max-width: 900px) {
-  .mart-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1000px) {
+  .mart-folder > .mart-tabs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+    margin: 0 0 8px;
+    padding: 0;
+    overflow: visible;
+  }
+  .mart-folder > .mart-tabs > .mart-tab {
+    justify-content: center;
+    min-height: 50px;
+    padding: 5px 4px;
+    border-width: 2px;
+    border-style: solid;
+    border-radius: 12px;
+  }
+  .mart-folder > .mart-tabs > .mart-tab.is-on::after {
+    display: none;
+  }
+  .mart-folder > .mart-tabs > .mart-tab:focus-visible {
+    outline: 2px solid #384b79;
+    outline-offset: -4px;
+  }
+  .mart-folder > .mart-tabs > .mart-tab-checkout {
+    grid-column: 1 / -1;
+    min-height: 44px;
+    margin-left: 0;
+    gap: 8px;
+  }
+  .mart-folder .mart-tab-checkout .mart-cart-count {
+    margin-left: 0;
+  }
 }
 @media (max-width: 600px) {
-  .mart-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .mart-kicker-row { flex-direction: column; }
 }
 .scc-stage-platform,

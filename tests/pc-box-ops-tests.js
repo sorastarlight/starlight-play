@@ -21,6 +21,9 @@ const uxJs = fs.readFileSync(path.join(root, "js", "play-ux.js"), "utf8");
 const presentJs = fs.readFileSync(path.join(root, "js", "play-present.js"), "utf8");
 const sql = fs.readFileSync(path.join(root, "supabase", "migrations", "20261007140000_rc118_pc_box_ops_stale_slots.sql"), "utf8");
 
+const arrangeClient = storageJs.split("async function runAutoArrange")[1].split("async function runDeleteBox")[0];
+const moveClient = storageJs.split("async function moveMonToBox")[1].split("function openMoveDialog")[0];
+
 test("Move uses owned catch UUID, not box-slot index", () => {
   assert(/play_move_pc_mon/.test(storageJs));
   assert(/p_catch_id:\s*catchId/.test(storageJs), "client must send p_catch_id");
@@ -29,8 +32,8 @@ test("Move uses owned catch UUID, not box-slot index", () => {
 });
 
 test("Auto-Arrange uses current box index only", () => {
-  assert(/play_pc_auto_arrange/.test(storageJs));
-  assert(/p_box:\s*boxIndex/.test(storageJs));
+  assert(/targetBox = boxIndex/.test(arrangeClient), "snapshot the current box");
+  assert(/playCall\("play_pc_auto_arrange", \{ p_box: targetBox \}\)/.test(arrangeClient), "send only the snapshotted box");
 });
 
 test("RPC helper resolves live catches.id, not public_id", () => {
@@ -62,40 +65,38 @@ test("Move rewrites storage of the same catch UUID", () => {
 
 test("Stale leftover slots do not abort Move", () => {
   const moveFn = sql.split("play_move_pc_mon")[2] || "";
-  assert(!/raise exception 'A box slot is not one of your Pokémon.'/.test(moveFn));
+  assert(!/raise exception 'A box slot is not one of your Pokémon.'/.test(moveClient));
   assert(/That storage slot is no longer available/.test(sql));
 });
 
 test("Client keeps selection on catch identity after arrange", () => {
-  assert(/const keepId = selectedId/.test(storageJs));
-  assert(/selectedId = String\(keepId\)/.test(storageJs));
+  assert(/applyPcSnapshot\(result\)/.test(arrangeClient));
+  assert(!/\bselectedId\s*=(?!=)/.test(arrangeClient), "arrange must preserve the user's specimen selection");
 });
 
-test("Move stays on the source box and clears selection", () => {
-  assert(/const sourceBox = boxIndex/.test(storageJs));
-  assert(!/else if \(next\?\.moved\) boxIndex = toBoxIndex/.test(storageJs), "must not navigate to destination");
-  assert(/boxIndex = Number\.isFinite\(Number\(opts\.stayOnBox\)\) \? Number\(opts\.stayOnBox\) : sourceBox/.test(storageJs));
-  assert(/if \(next\?\.moved\) \{\s*selectedId = ""/.test(storageJs));
-  assert(/emptyInspectOnce = true/.test(storageJs));
+test("Move clears only the moved selection on the source box", () => {
+  assert(/const sourceBox = boxIndex/.test(moveClient));
+  assert(!/\bboxIndex\s*=(?!=)/.test(moveClient), "must preserve the box the user is viewing");
+  assert(/keepId = selectedId/.test(moveClient));
+  assert(/if \(boxIndex === sourceBox && next\.moved && selectedId === keepId && selectedId === catchId\) \{\s*selectedId = "";[^}]*emptyInspectOnce = true/.test(moveClient));
 });
 
 test("Move success uses Auto-Arrange playToast, not box-status", () => {
-  const moveFn = storageJs.split("async function moveMonToBox")[1].split("function openMoveDialog")[0];
-  const arrangeFn = storageJs.split("async function runAutoArrange")[1].split("async function runDeleteBox")[0];
-  assert(/playToast/.test(moveFn), "Move must toast");
-  assert(/kind: "success"/.test(moveFn));
-  assert(/title: "Moved"/.test(moveFn));
-  assert(!/els\.status\.textContent = next\.message/.test(moveFn), "must not write Move success to box-status");
-  assert(/els\.status\) els\.status\.textContent = ""/.test(moveFn), "must clear leftover box-status");
-  assert(/playToast/.test(arrangeFn) && /title: "Box arranged"/.test(arrangeFn));
+  assert(/playToast/.test(moveClient), "Move must toast");
+  assert(/kind: "success"/.test(moveClient));
+  assert(/title: "Moved"/.test(moveClient));
+  assert(!/els\.status\.textContent = next\.message/.test(moveClient), "must not write Move success to box-status");
+  assert(/els\.status\) els\.status\.textContent = ""/.test(moveClient), "must clear leftover box-status");
+  assert(/playToast/.test(arrangeClient) && /title: "Box arranged"/.test(arrangeClient));
 });
 
 test("One failed box action uses a single error presenter", () => {
   assert(/boxOpBusy/.test(storageJs));
   assert(/presentBoxError/.test(storageJs));
-  const arrangeCatch = storageJs.match(/async function runAutoArrange[\s\S]*?finally \{\s*boxOpBusy = false;/);
-  assert(arrangeCatch, "auto-arrange single-flight");
-  assert((arrangeCatch[0].match(/presentBoxError/g) || []).length === 1, "one error presentation for arrange");
+  assert(/if \(!boxMutationReady\(\)\) return/.test(arrangeClient));
+  assert(/boxOpBusy = true;/.test(arrangeClient));
+  assert(/finally \{\s*if \(current\(\)\) \{\s*boxOpBusy = false;/.test(arrangeClient), "release the single-flight guard only for the current account");
+  assert((arrangeClient.match(/presentBoxError/g) || []).length === 1, "one error presentation for arrange");
   assert(/lastErrorKey/.test(presentJs));
   assert(/now - lastErrorAt < 1600/.test(presentJs));
 });
